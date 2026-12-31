@@ -7,7 +7,7 @@ import requests
 TOKEN = os.environ["TELEGRAM_TOKEN"]
 CHAT_ID = os.environ["CHAT_ID"]
 
-QUERY = 'کمیته امداد'
+QUERY = "کمیته امداد"
 URL = "https://news.google.com/rss/search?q=" + urllib.parse.quote(QUERY) + "&hl=fa&gl=IR&ceid=IR:fa"
 
 CATEGORIES = {
@@ -28,6 +28,8 @@ def find_category(title):
 feed = feedparser.parse(URL)
 groups = {}
 for entry in feed.entries[:30]:
+    if not re.search("[\u0600-\u06FF]", entry.title):
+        continue
     cat = find_category(entry.title)
     summary = re.sub("<[^>]+>", "", entry.get("summary", ""))[:150]
     groups.setdefault(cat, []).append(entry.title + "\n" + summary + "\n" + entry.link)
