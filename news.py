@@ -1,4 +1,5 @@
 import os
+import re
 import urllib.parse
 import feedparser
 import requests
@@ -6,7 +7,7 @@ import requests
 TOKEN = os.environ["TELEGRAM_TOKEN"]
 CHAT_ID = os.environ["CHAT_ID"]
 
-QUERY = '"کمیته امداد" when:1d'
+QUERY = '"کمیته امداد" when:7d'
 URL = "https://news.google.com/rss/search?q=" + urllib.parse.quote(QUERY) + "&hl=fa&gl=IR&ceid=IR:fa"
 
 CATEGORIES = {
@@ -28,7 +29,8 @@ feed = feedparser.parse(URL)
 groups = {}
 for entry in feed.entries[:30]:
     cat = find_category(entry.title)
-    groups.setdefault(cat, []).append(entry.title + "\n" + entry.link)
+    summary = re.sub("<[^>]+>", "", entry.get("summary", ""))[:150]
+    groups.setdefault(cat, []).append(entry.title + "\n" + summary + "\n" + entry.link)
 
 if groups:
     text = ""
