@@ -6,7 +6,7 @@ import requests
 TOKEN = os.environ["TELEGRAM_TOKEN"]
 CHAT_ID = os.environ["CHAT_ID"]
 
-QUERY = "کمیته امداد"
+QUERY = '"کمیته امداد" when:1d'
 URL = "https://news.google.com/rss/search?q=" + urllib.parse.quote(QUERY) + "&hl=fa&gl=IR&ceid=IR:fa"
 
 CATEGORIES = {
