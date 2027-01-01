@@ -1,19 +1,24 @@
 import os
 import re
+import urllib.parse
 import feedparser
 import requests
 
 TOKEN = os.environ["TELEGRAM_TOKEN"]
 CHAT_ID = os.environ["CHAT_ID"]
 
-FEEDS = [
-    "https://www.mehrnews.com/rss",
-    "https://www.irna.ir/rss",
-    "https://www.irna.ir/rss?tp=32",
-    "https://news.emdad.ir/rss",
+SITES = [
+    "irna.ir",
+    "mehrnews.com",
+    "isna.ir",
+    "tasnimnews.ir",
+    "tasnimnews.com",
+    "farsnews.ir",
+    "emdad.ir",
+    "khabaronline.ir",
+    "ilna.ir",
+    "hamshahrionline.ir",
 ]
-
-MUST_HAVE = ["کمیته امداد", "امداد امام"]
 
 CATEGORIES = {
     "خیر و احسان": ["خیر", "نیکوکار", "احسان", "صدقه", "اهدا", "مردمی", "وقف"],
@@ -33,23 +38,23 @@ def find_category(text):
 
 seen = set()
 groups = {}
-for url in FEEDS:
+for site in SITES:
+    query = "کمیته امداد site:" + site + " when:7d"
+    url = "https://news.google.com/rss/search?q=" + urllib.parse.quote(query) + "&hl=fa&gl=IR&ceid=IR:fa"
     try:
         feed = feedparser.parse(url)
     except Exception:
         continue
-    for entry in feed.entries:
+    for entry in feed.entries[:5]:
         title = entry.get("title", "")
-        summary = re.sub("<[^>]+>", "", entry.get("summary", ""))
-        body = title + " " + summary
-        if not any(k in body for k in MUST_HAVE):
+        if not re.search("[\u0600-\u06FF]", title):
             continue
         link = entry.get("link", "")
         if link in seen:
             continue
         seen.add(link)
-        cat = find_category(body)
-        groups.setdefault(cat, []).append(title + "\n" + summary[:150] + "\n" + link)
+        cat = find_category(title)
+        groups.setdefault(cat, []).append(title + "\n" + link)
 
 if groups:
     text = ""
