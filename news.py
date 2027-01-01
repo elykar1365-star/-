@@ -36,13 +36,19 @@ def find_category(text):
                 return name
     return "سایر"
 
+def fetch(url):
+    try:
+        r = requests.get(url, timeout=10, headers={"User-Agent": "Mozilla/5.0"})
+        return feedparser.parse(r.content)
+    except Exception:
+        return None
+
 seen = set()
 groups = {}
 count = 0
 for url in FEEDS:
-    try:
-        feed = feedparser.parse(url)
-    except Exception:
+    feed = fetch(url)
+    if feed is None:
         continue
     for entry in feed.entries:
         if count >= 20:
@@ -72,4 +78,5 @@ for i in range(0, len(text), 4000):
     requests.post(
         "https://api.telegram.org/bot" + TOKEN + "/sendMessage",
         data={"chat_id": CHAT_ID, "text": text[i:i + 4000]},
+        timeout=20,
     )
