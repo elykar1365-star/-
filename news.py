@@ -39,7 +39,7 @@ def find_category(text):
 seen = set()
 groups = {}
 for site in SITES:
-    query = "کمیته امداد site:" + site + " when:7d"
+    query = "کمیته امداد site:" + site
     url = "https://news.google.com/rss/search?q=" + urllib.parse.quote(query) + "&hl=fa&gl=IR&ceid=IR:fa"
     try:
         feed = feedparser.parse(url)
