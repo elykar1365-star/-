@@ -1,24 +1,24 @@
 import os
 import re
-import urllib.parse
 import feedparser
 import requests
 
 TOKEN = os.environ["TELEGRAM_TOKEN"]
 CHAT_ID = os.environ["CHAT_ID"]
 
-SITES = [
-    "irna.ir",
-    "mehrnews.com",
-    "isna.ir",
-    "tasnimnews.ir",
-    "tasnimnews.com",
-    "farsnews.ir",
-    "emdad.ir",
-    "khabaronline.ir",
-    "ilna.ir",
-    "hamshahrionline.ir",
+FEEDS = [
+    "https://www.mehrnews.com/rss",
+    "https://www.irna.ir/rss",
+    "https://www.irna.ir/rss?tp=32",
+    "https://www.hamshahrionline.ir/rss",
+    "https://news.emdad.ir/rss",
+    "https://www.isna.ir/rss",
+    "https://www.farsnews.ir/rss",
+    "https://www.tasnimnews.ir/fa/rss",
+    "https://www.ilna.ir/rss",
 ]
+
+MUST_HAVE = ["کمیته امداد", "امداد امام", "مددجو", "خیرین", "نیکوکار", "موکب خیر", "صدقه", "احسان"]
 
 CATEGORIES = {
     "خیر و احسان": ["خیر", "نیکوکار", "احسان", "صدقه", "اهدا", "مردمی", "وقف"],
@@ -38,30 +38,35 @@ def find_category(text):
 
 seen = set()
 groups = {}
-for site in SITES:
-    query = "کمیته امداد site:" + site
-    url = "https://news.google.com/rss/search?q=" + urllib.parse.quote(query) + "&hl=fa&gl=IR&ceid=IR:fa"
+count = 0
+for url in FEEDS:
     try:
         feed = feedparser.parse(url)
     except Exception:
         continue
-    for entry in feed.entries[:5]:
+    for entry in feed.entries:
+        if count >= 20:
+            break
         title = entry.get("title", "")
-        if not re.search("[\u0600-\u06FF]", title):
+        summary = re.sub("<[^>]+>", "", entry.get("summary", ""))
+        body = title + " " + summary
+        if not any(k in body for k in MUST_HAVE):
             continue
         link = entry.get("link", "")
-        if link in seen:
+        if link in seen or title in seen:
             continue
         seen.add(link)
-        cat = find_category(title)
-        groups.setdefault(cat, []).append(title + "\n" + link)
+        seen.add(title)
+        count += 1
+        cat = find_category(body)
+        groups.setdefault(cat, []).append(title + "\n" + summary[:150] + "\n" + link)
 
 if groups:
     text = ""
     for cat, items in groups.items():
         text += "📌 " + cat + "\n" + "\n\n".join(items) + "\n\n"
 else:
-    text = "امروز خبر تازه‌ای درباره کمیته امداد پیدا نشد."
+    text = "امروز خبر تازه‌ای درباره کمیته امداد و خیر و احسان پیدا نشد."
 
 for i in range(0, len(text), 4000):
     requests.post(
