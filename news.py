@@ -1,32 +1,22 @@
 import os
 import re
+import time
+from datetime import datetime, timedelta
 import feedparser
 import requests
 
 TOKEN = os.environ["TELEGRAM_TOKEN"]
 CHAT_ID = os.environ["CHAT_ID"]
 
-FEEDS = [
-    "https://www.mehrnews.com/rss",
-    "https://www.irna.ir/rss",
-    "https://www.irna.ir/rss?tp=32",
-    "https://www.hamshahrionline.ir/rss",
-    "https://news.emdad.ir/rss",
-    "https://www.isna.ir/rss",
-    "https://www.farsnews.ir/rss",
-    "https://www.tasnimnews.ir/fa/rss",
-    "https://www.ilna.ir/rss",
-]
-
-MUST_HAVE = ["کمیته امداد", "امداد امام", "مددجو", "خیرین", "نیکوکار", "موکب خیر", "صدقه", "احسان"]
+FEED = "https://news.emdad.ir/rss"
 
 CATEGORIES = {
-    "خیر و احسان": ["خیر", "نیکوکار", "احسان", "صدقه", "اهدا", "مردمی", "وقف"],
-    "کمک معیشتی": ["معیشتی", "نیازمند", "سبد", "مددجو"],
-    "جهیزیه و ازدواج": ["جهیزیه", "ازدواج", "نوعروس"],
-    "مسکن": ["مسکن", "خانه"],
-    "تحصیل": ["دانش‌آموز", "تحصیل", "مدرسه", "بورس"],
-    "اشتغال": ["اشتغال", "کارآفرینی", "خوداشتغالی", "وام"],
+    "خیر و احسان": ["خیر", "نیکوکار", "احسان", "صدقه", "اهدا", "مردمی", "وقف", "پویش"],
+    "کمک معیشتی": ["معیشتی", "نیازمند", "سبد", "مددجو", "مستمری", "یارانه"],
+    "جهیزیه و ازدواج": ["جهیزیه", "ازدواج", "نوعروس", "زوج"],
+    "مسکن": ["مسکن", "خانه", "بازسازی"],
+    "تحصیل": ["دانش‌آموز", "تحصیل", "مدرسه", "بورس", "دانشجو"],
+    "اشتغال": ["اشتغال", "کارآفرینی", "خوداشتغالی", "وام", "توانمندسازی"],
 }
 
 def find_category(text):
@@ -38,41 +28,30 @@ def find_category(text):
 
 def fetch(url):
     try:
-        r = requests.get(url, timeout=10, headers={"User-Agent": "Mozilla/5.0"})
+        r = requests.get(url, timeout=15, headers={"User-Agent": "Mozilla/5.0"})
         return feedparser.parse(r.content)
     except Exception:
         return None
 
-seen = set()
+feed = fetch(FEED)
+limit = datetime.utcnow() - timedelta(days=1)
 groups = {}
-for url in FEEDS:
-    feed = fetch(url)
-    if feed is None:
-        continue
-    site_count = 0
+if feed is not None:
     for entry in feed.entries:
-        if site_count >= 4:
-            break
+        published = entry.get("published_parsed")
+        if published and datetime.utcfromtimestamp(time.mktime(published)) < limit:
+            continue
         title = entry.get("title", "")
         summary = re.sub("<[^>]+>", "", entry.get("summary", ""))
-        body = title + " " + summary
-        if not any(k in body for k in MUST_HAVE):
-            continue
-        link = entry.get("link", "")
-        if link in seen or title in seen:
-            continue
-        seen.add(link)
-        seen.add(title)
-        site_count += 1
-        cat = find_category(body)
-        groups.setdefault(cat, []).append(title + "\n" + summary[:150] + "\n" + link)
+        cat = find_category(title + " " + summary)
+        groups.setdefault(cat, []).append(title + "\n" + summary[:150] + "\n" + entry.get("link", ""))
 
 if groups:
     text = ""
     for cat, items in groups.items():
         text += "📌 " + cat + "\n" + "\n\n".join(items) + "\n\n"
 else:
-    text = "امروز خبر تازه‌ای درباره کمیته امداد و خیر و احسان پیدا نشد."
+    text = "در یک روز اخیر خبر تازه‌ای در سایت کمیته امداد منتشر نشد."
 
 for i in range(0, len(text), 4000):
     requests.post(
