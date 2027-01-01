@@ -45,13 +45,13 @@ def fetch(url):
 
 seen = set()
 groups = {}
-count = 0
 for url in FEEDS:
     feed = fetch(url)
     if feed is None:
         continue
+    site_count = 0
     for entry in feed.entries:
-        if count >= 20:
+        if site_count >= 4:
             break
         title = entry.get("title", "")
         summary = re.sub("<[^>]+>", "", entry.get("summary", ""))
@@ -63,7 +63,7 @@ for url in FEEDS:
             continue
         seen.add(link)
         seen.add(title)
-        count += 1
+        site_count += 1
         cat = find_category(body)
         groups.setdefault(cat, []).append(title + "\n" + summary[:150] + "\n" + link)
 
